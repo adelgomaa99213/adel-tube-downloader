@@ -1,0 +1,88 @@
+# ضع هذا الملف في مستودعك على GitHub في المسار: .github/workflows/build.yml
+# يبني تطبيق الأندرويد (APK للتثبيت المباشر و AAB لمتجر Google Play) من مجلد expo.
+#
+# التوقيع (اختياري): أضف الأسرار الأربعة من Settings → Secrets and variables → Actions:
+#   KEYSTORE_BASE64   ملف المفتاح بصيغة base64
+#   KEYSTORE_PASSWORD كلمة مرور ملف المفتاح
+#   KEY_ALIAS         اسم المفتاح داخل الملف
+#   KEY_PASSWORD      كلمة مرور المفتاح
+# بدون هذه الأسرار يُبنى التطبيق بمفتاح تجريبي: يصلح للتثبيت والتجربة فقط، ولا يُرفع إلى Google Play.
+
+name: Build Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: expo
+    env:
+      # التحكم عن بُعد: التطبيق يقرأ config.json من جذر هذا المستودع.
+      EXPO_PUBLIC_REMOTE_CONFIG_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/config.json
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run tests
+        run: bun test
+
+      - name: Generate the Android project
+        run: bunx expo prebuild --platform android --clean --no-install
+
+      - name: Build (signed with your key)
+        if: ${{ env.KEYSTORE_BASE64 != '' }}
+        working-directory: expo/android
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          ./gradlew assembleRelease bundleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.keystore" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+
+      - name: Build (test key, install only)
+        if: ${{ env.KEYSTORE_BASE64 == '' }}
+        working-directory: expo/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Upload the app files
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-app
+          if-no-files-found: error
+          path: |
+            expo/android/app/build/outputs/apk/release/*.apk
+            expo/android/app/build/outputs/bundle/release/*.aab
