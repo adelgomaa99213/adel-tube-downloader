@@ -1,13 +1,3 @@
-# ضع هذا الملف في مستودعك على GitHub في المسار: .github/workflows/build.yml
-# يبني تطبيق الأندرويد (APK للتثبيت المباشر و AAB لمتجر Google Play) من مجلد expo.
-#
-# التوقيع (اختياري): أضف الأسرار الأربعة من Settings → Secrets and variables → Actions:
-#   KEYSTORE_BASE64   ملف المفتاح بصيغة base64
-#   KEYSTORE_PASSWORD كلمة مرور ملف المفتاح
-#   KEY_ALIAS         اسم المفتاح داخل الملف
-#   KEY_PASSWORD      كلمة مرور المفتاح
-# بدون هذه الأسرار يُبنى التطبيق بمفتاح تجريبي: يصلح للتثبيت والتجربة فقط، ولا يُرفع إلى Google Play.
-
 name: Build Android
 
 on:
@@ -23,9 +13,6 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    defaults:
-      run:
-        working-directory: expo
     env:
       # التحكم عن بُعد: التطبيق يقرأ config.json من جذر هذا المستودع.
       EXPO_PUBLIC_REMOTE_CONFIG_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/config.json
@@ -60,7 +47,7 @@ jobs:
 
       - name: Build (signed with your key)
         if: ${{ env.KEYSTORE_BASE64 != '' }}
-        working-directory: expo/android
+        working-directory: android
         run: |
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
           ./gradlew assembleRelease bundleRelease --no-daemon \
@@ -71,7 +58,7 @@ jobs:
 
       - name: Build (test key, install only)
         if: ${{ env.KEYSTORE_BASE64 == '' }}
-        working-directory: expo/android
+        working-directory: android
         run: ./gradlew assembleRelease --no-daemon
 
       - name: Remove the keystore
@@ -84,5 +71,5 @@ jobs:
           name: android-app
           if-no-files-found: error
           path: |
-            expo/android/app/build/outputs/apk/release/*.apk
-            expo/android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/bundle/release/*.aab
