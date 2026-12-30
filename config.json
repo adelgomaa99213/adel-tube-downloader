@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "app": {
+    "name": "عادل لتصفح اليوتيوب",
+    "package": "space.manus.sakina.t242365922743868"
+  },
+  "maintenance": {
+    "enabled": false,
+    "blocking": true,
+    "title": "التطبيق تحت الصيانة",
+    "message": "نعمل على تحسينات سريعة. نعتذر عن الإزعاج، وسنعود قريبًا بإذن الله.",
+    "estimatedEnd": "",
+    "buttonLabel": "حاول مرة أخرى",
+    "buttonUrl": ""
+  },
+  "update": {
+    "latestVersion": "1.0.0",
+    "minSupportedVersion": "1.0.0",
+    "forceUpdate": false,
+    "title": "يتوفر إصدار جديد",
+    "message": "حدّث التطبيق للحصول على أحدث التحسينات والإصلاحات.",
+    "changelog": [],
+    "downloadUrl": "",
+    "releaseNotesUrl": ""
+  },
+  "store": {
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=space.manus.sakina.t242365922743868",
+    "githubReleasesUrl": "",
+    "developerUrl": "https://adelgomaasaad.lovable.app/",
+    "moreAppsUrl": "https://al-firdaws-rust.vercel.app"
+  },
+  "rating": {
+    "enabled": true,
+    "url": "https://play.google.com/store/apps/details?id=space.manus.sakina.t242365922743868",
+    "promptAfterLaunches": 5,
+    "promptIntervalDays": 30,
+    "title": "هل أعجبك التطبيق؟",
+    "message": "تقييمك يساعدنا على الاستمرار وتحسين التطبيق. شكرًا لدعمك."
+  },
+  "announcement": {
+    "enabled": false,
+    "id": "",
+    "title": "",
+    "message": "",
+    "url": ""
+  },
+  "support": {
+    "email": "",
+    "privacyPolicyUrl": "",
+    "websiteUrl": "https://adelgomaasaad.lovable.app/"
+  },
+  "features": {
+    "adBlocking": true,
+    "backgroundPlay": true,
+    "videoQualityMenu": true
+  },
+  "cacheTtlMinutes": 30
+}
