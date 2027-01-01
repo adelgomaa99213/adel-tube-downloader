@@ -22,16 +22,12 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    defaults:
-      run:
-        working-directory: expo
     env:
       EXPO_PUBLIC_REMOTE_CONFIG_URL: https://raw.githubusercontent.com/${{ github.repository }}/main/config.json
     steps:
       - uses: actions/checkout@v4
 
       - name: Check signing secrets
-        working-directory: .
         env:
           A: ${{ secrets.KEYSTORE_BASE64 }}
           B: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -42,6 +38,33 @@ jobs:
             echo "::error::Signing secrets are missing"
             exit 1
           fi
+
+      # يقبل المشروع كملف مضغوط adel-youtube-browser*.zip أو كمجلد مرفوع
+      - name: Locate project
+        run: |
+          shopt -s nullglob
+          zips=(adel-youtube-browser*.zip)
+          root=.
+          if [ ${#zips[@]} -gt 0 ]; then
+            zip=$(ls -t -- "${zips[@]}" | head -n 1)
+            if [ ${#zips[@]} -gt 1 ]; then
+              echo "::error::Keep only one adel-youtube-browser zip in the repository"
+              exit 1
+            fi
+            root="$RUNNER_TEMP/src"
+            unzip -q "$zip" -d "$root"
+          fi
+          dir=""
+          while IFS= read -r f; do
+            d=$(dirname "$f")
+            if [ -f "$d/package.json" ]; then dir="$d"; break; fi
+          done < <(find "$root" -name app.json -not -path '*/node_modules/*')
+          if [ -z "$dir" ]; then
+            echo "::error::No Expo project found (package.json + app.json). Upload adel-youtube-browser.zip"
+            exit 1
+          fi
+          echo "APP_DIR=$(realpath "$dir")" >> "$GITHUB_ENV"
+          if [ ! -f config.json ]; then cp "$dir/config.json" config.json; fi
 
       - uses: actions/setup-node@v4
         with:
@@ -56,14 +79,27 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Check keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          keytool -list -keystore "$RUNNER_TEMP/release.keystore" \
+            -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null
+
       - name: Install dependencies
+        working-directory: ${{ env.APP_DIR }}
         run: bun install --frozen-lockfile
 
       - name: Run tests
+        working-directory: ${{ env.APP_DIR }}
         run: bun test
 
       # رقم إصدار جديد في كل بناء: 1.0.N و versionCode = N
       - name: Set version
+        working-directory: ${{ env.APP_DIR }}
         run: |
           echo "VERSION=1.0.${{ github.run_number }}" >> "$GITHUB_ENV"
           node -e '
@@ -76,46 +112,50 @@ jobs:
           '
 
       - name: Generate Android project
+        working-directory: ${{ env.APP_DIR }}
         run: bunx expo prebuild --platform android --clean --no-install
 
       - name: Build signed APK and AAB
-        working-directory: expo/android
+        working-directory: ${{ env.APP_DIR }}/android
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
           ./gradlew assembleRelease bundleRelease --no-daemon \
+            "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" \
             -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.keystore" \
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$apksigner" verify app/build/outputs/apk/release/app-release.apk
           mkdir -p "$RUNNER_TEMP/out"
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/adel-$VERSION.apk"
           cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/out/adel-$VERSION.aab"
 
       - name: Remove keystore
         if: always()
-        working-directory: .
         run: rm -f "$RUNNER_TEMP/release.keystore"
 
       - name: Publish GitHub Release
-        working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" "$RUNNER_TEMP"/out/* \
-            --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes --latest
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            gh release upload "v$VERSION" "$RUNNER_TEMP"/out/* --clobber
+          else
+            gh release create "v$VERSION" "$RUNNER_TEMP"/out/* \
+              --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes --latest
+          fi
 
       # التطبيق يقرأ هذا الملف فيعرض على المستخدم «يتوفر إصدار جديد»
       - name: Announce the update in config.json
-        working-directory: .
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git pull --rebase origin main
+          git pull --rebase --autostash origin main
           node -e '
             const fs = require("fs");
             const { VERSION, GITHUB_REPOSITORY: repo } = process.env;
@@ -125,5 +165,6 @@ jobs:
             c.store.githubReleasesUrl = `https://github.com/${repo}/releases`;
             fs.writeFileSync("config.json", JSON.stringify(c, null, 2) + "\n");
           '
-          git commit -am "Release v$VERSION [skip ci]"
+          git add config.json
+          git diff --cached --quiet || git commit -m "Release v$VERSION [skip ci]"
           git push origin HEAD:main
