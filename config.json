@@ -14,18 +14,18 @@
     "buttonUrl": ""
   },
   "update": {
-    "latestVersion": "1.0.0",
+    "latestVersion": "1.0.10",
     "minSupportedVersion": "1.0.0",
     "forceUpdate": false,
     "title": "يتوفر إصدار جديد",
     "message": "حدّث التطبيق للحصول على أحدث التحسينات والإصلاحات.",
     "changelog": [],
-    "downloadUrl": "",
+    "downloadUrl": "https://github.com/adelgomaa99213/adel-tube-downloader/releases/download/v1.0.10/adel-1.0.10.apk",
     "releaseNotesUrl": ""
   },
   "store": {
     "playStoreUrl": "https://play.google.com/store/apps/details?id=space.manus.sakina.t242365922743868",
-    "githubReleasesUrl": "",
+    "githubReleasesUrl": "https://github.com/adelgomaa99213/adel-tube-downloader/releases",
     "developerUrl": "https://adelgomaasaad.lovable.app/",
     "moreAppsUrl": "https://al-firdaws-rust.vercel.app"
   },
