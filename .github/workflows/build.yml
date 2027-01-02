@@ -4,11 +4,12 @@ name: Release Android
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths-ignore:
-      - config.json
-      - '**.md'
+    inputs:
+      type:
+        description: "full = تطبيق كامل، ota = تحديث صغير"
+        type: choice
+        options: [full, ota]
+        default: full
 
 permissions:
   contents: write
@@ -23,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
       EXPO_PUBLIC_REMOTE_CONFIG_URL: https://raw.githubusercontent.com/${{ github.repository }}/main/config.json
     steps:
       - uses: actions/checkout@v4
@@ -99,6 +101,8 @@ jobs:
 
       # رقم إصدار جديد في كل بناء: 1.0.N و versionCode = N
       - name: Set version
+        env:
+          BUILD_TYPE: ${{ inputs.type }}
         working-directory: ${{ env.APP_DIR }}
         run: |
           echo "VERSION=1.0.${{ github.run_number }}" >> "$GITHUB_ENV"
@@ -106,16 +110,52 @@ jobs:
             const fs = require("fs");
             const j = JSON.parse(fs.readFileSync("app.json", "utf8"));
             const n = Number(process.env.GITHUB_RUN_NUMBER);
-            j.expo.version = `1.0.${n}`;
-            j.expo.android.versionCode = n;
+            if (process.env.BUILD_TYPE === "ota") {
+              // تحديث OTA يحمل رقم آخر نسخة كاملة، لا رقمًا جديدًا
+              const c = JSON.parse(fs.readFileSync(process.env.GITHUB_WORKSPACE + "/config.json", "utf8"));
+              j.expo.version = c.update.latestVersion;
+            } else {
+              j.expo.version = `1.0.${n}`;
+              j.expo.android.versionCode = n;
+            }
             fs.writeFileSync("app.json", JSON.stringify(j, null, 2) + "\n");
           '
 
+      - name: Check EAS settings
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EAS_PROJECT_ID" ] || [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Missing EAS_PROJECT_ID variable or EXPO_TOKEN secret"
+            exit 1
+          fi
+
+      # app.config.js يُنحّى مؤقتًا لأن expo install لا يستطيع الكتابة في إعداد ديناميكي
+      - name: Ensure expo-updates
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          if ! grep -q '"expo-updates"' package.json; then
+            mv app.config.js "$RUNNER_TEMP/app.config.js"
+            bunx expo install expo-updates
+            mv "$RUNNER_TEMP/app.config.js" app.config.js
+          fi
+
+      - name: Publish OTA update
+        if: inputs.type == 'ota'
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          bunx eas-cli@latest update --channel production --environment production \
+            --platform android --message "Run ${{ github.run_number }}" --non-interactive
+
       - name: Generate Android project
+        if: inputs.type == 'full'
         working-directory: ${{ env.APP_DIR }}
         run: bunx expo prebuild --platform android --clean --no-install
 
       - name: Build signed APK and AAB
+        if: inputs.type == 'full'
         working-directory: ${{ env.APP_DIR }}/android
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -124,6 +164,8 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           ./gradlew assembleRelease bundleRelease --no-daemon \
+            -PreactNativeArchitectures=armeabi-v7a,arm64-v8a \
+            -Pexpo.useLegacyPackaging=true \
             "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" \
             -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.keystore" \
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
@@ -132,6 +174,7 @@ jobs:
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           "$apksigner" verify app/build/outputs/apk/release/app-release.apk
           mkdir -p "$RUNNER_TEMP/out"
+          ls -lh app/build/outputs/apk/release app/build/outputs/bundle/release
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/adel-$VERSION.apk"
           cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/out/adel-$VERSION.aab"
 
@@ -140,6 +183,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/release.keystore"
 
       - name: Publish GitHub Release
+        if: inputs.type == 'full'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -152,6 +196,7 @@ jobs:
 
       # التطبيق يقرأ هذا الملف فيعرض على المستخدم «يتوفر إصدار جديد»
       - name: Announce the update in config.json
+        if: inputs.type == 'full'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
