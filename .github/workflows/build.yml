@@ -122,6 +122,7 @@ jobs:
           '
 
       - name: Check EAS settings
+        if: inputs.type == 'ota'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
@@ -132,6 +133,7 @@ jobs:
 
       # app.config.js يُنحّى مؤقتًا لأن expo install لا يستطيع الكتابة في إعداد ديناميكي
       - name: Ensure expo-updates
+        if: env.EAS_PROJECT_ID != ''
         working-directory: ${{ env.APP_DIR }}
         run: |
           if ! grep -q '"expo-updates"' package.json; then
@@ -165,7 +167,6 @@ jobs:
         run: |
           ./gradlew assembleRelease bundleRelease --no-daemon \
             -PreactNativeArchitectures=armeabi-v7a,arm64-v8a \
-            -Pexpo.useLegacyPackaging=true \
             "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" \
             -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.keystore" \
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
