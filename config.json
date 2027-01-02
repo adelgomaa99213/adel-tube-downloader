@@ -14,13 +14,13 @@
     "buttonUrl": ""
   },
   "update": {
-    "latestVersion": "1.0.23",
+    "latestVersion": "1.0.24",
     "minSupportedVersion": "1.0.0",
     "forceUpdate": false,
     "title": "يتوفر إصدار جديد",
     "message": "حدّث التطبيق للحصول على أحدث التحسينات والإصلاحات.",
     "changelog": [],
-    "downloadUrl": "https://github.com/adelgomaa99213/adel-tube-downloader/releases/download/v1.0.23/adel-1.0.23.apk",
+    "downloadUrl": "https://github.com/adelgomaa99213/adel-tube-downloader/releases/download/v1.0.24/adel-1.0.24.apk",
     "releaseNotesUrl": ""
   },
   "store": {
