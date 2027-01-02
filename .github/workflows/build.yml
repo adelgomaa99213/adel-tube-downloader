@@ -125,10 +125,10 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          if [ -z "$EAS_PROJECT_ID" ] || [ -z "$EXPO_TOKEN" ]; then
-            echo "::error::Missing EAS_PROJECT_ID variable or EXPO_TOKEN secret"
-            exit 1
-          fi
+          missing=0
+          if [ -z "$EAS_PROJECT_ID" ]; then echo "::error::EAS_PROJECT_ID is missing from the Variables tab"; missing=1; fi
+          if [ -z "$EXPO_TOKEN" ]; then echo "::error::EXPO_TOKEN is missing from the Secrets tab"; missing=1; fi
+          exit $missing
 
       # app.config.js يُنحّى مؤقتًا لأن expo install لا يستطيع الكتابة في إعداد ديناميكي
       - name: Ensure expo-updates
@@ -177,6 +177,14 @@ jobs:
           ls -lh app/build/outputs/apk/release app/build/outputs/bundle/release
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/adel-$VERSION.apk"
           cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/out/adel-$VERSION.aab"
+
+      # يحفظ الملفين حتى لو فشل النشر، فلا يضيع البناء
+      - name: Keep build files
+        if: inputs.type == 'full'
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ github.run_number }}
+          path: ${{ runner.temp }}/out
 
       - name: Remove keystore
         if: always()
