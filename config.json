@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "app": {
+    "name": "عادل لتصفح اليوتيوب",
+    "package": "app.pce474201ff8042f7b7de4f13b24672d6"
+  },
+  "maintenance": {
+    "enabled": false,
+    "blocking": true,
+    "title": "التطبيق تحت الصيانة",
+    "message": "نعمل على تحسينات سريعة. نعتذر عن الإزعاج، وسنعود قريبًا بإذن الله.",
+    "estimatedEnd": "",
+    "buttonLabel": "حاول مرة أخرى",
+    "buttonUrl": ""
+  },
+  "update": {
+    "latestVersion": "1.0.23",
+    "minSupportedVersion": "1.0.0",
+    "forceUpdate": false,
+    "title": "يتوفر إصدار جديد",
+    "message": "حدّث التطبيق للحصول على أحدث التحسينات والإصلاحات.",
+    "changelog": [],
+    "downloadUrl": "https://github.com/adelgomaa99213/adel-tube-downloader/releases/download/v1.0.23/adel-1.0.23.apk",
+    "releaseNotesUrl": ""
+  },
+  "store": {
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=app.pce474201ff8042f7b7de4f13b24672d6",
+    "githubReleasesUrl": "https://github.com/adelgomaa99213/adel-tube-downloader/releases",
+    "developerUrl": "https://al-firdaws-rust.vercel.app/",
+    "moreAppsUrl": "https://al-firdaws-rust.vercel.app/"
+  },
+  "rating": {
+    "enabled": true,
+    "url": "https://play.google.com/store/apps/details?id=app.pce474201ff8042f7b7de4f13b24672d6",
+    "promptAfterLaunches": 5,
+    "promptIntervalDays": 30,
+    "title": "هل أعجبك التطبيق؟",
+    "message": "تقييمك يساعدنا على الاستمرار وتحسين التطبيق. شكرًا لدعمك."
+  },
+  "announcement": {
+    "enabled": false,
+    "id": "",
+    "title": "",
+    "message": "",
+    "url": ""
+  },
+  "support": {
+    "email": "",
+    "privacyPolicyUrl": "",
+    "websiteUrl": "https://al-firdaws-rust.vercel.app/"
+  },
+  "features": {
+    "adBlocking": true,
+    "backgroundPlay": true,
+    "videoQualityMenu": true
+  },
+  "cacheTtlMinutes": 30
+}
